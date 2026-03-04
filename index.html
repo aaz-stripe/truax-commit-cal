@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MFC Timeline Calculator - Stripe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #1E293B; }
+        
+        .chart-container { position: relative; width: 100%; height: 350px; min-height: 350px; }
+        @media (min-width: 1024px) { .chart-container { height: 450px; min-height: 450px; } }
+        
+        /* Custom UI Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 12px;
+            cursor: pointer;
+            background: #E2E8F0;
+            border-radius: 6px;
+            border: 1px solid #CBD5E1;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 32px;
+            width: 32px;
+            border-radius: 50%;
+            background: #4F46E5; /* Indigo 600 */
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -11px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border: 3px solid #ffffff;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            background: #4338CA;
+        }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MANDATORY NAVIGATION HEADER -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-2">
+                    <div class="bg-indigo-600 text-white p-1.5 rounded font-bold text-xl">SPA</div>
+                    <span class="font-bold text-slate-700 tracking-tight">Commitment Timeline Calculator</span>
+                </div>
+                <div class="flex items-center">
+                    <span class="text-sm text-slate-500 bg-slate-100 px-3 py-1 rounded-full">March 4, 2026</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTENT WRAPPER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+
+        <!-- HEADER -->
+        <section class="text-center max-w-3xl mx-auto">
+            <h1 class="text-4xl font-bold text-slate-900 mb-4">Minimum Fee Commitment Trajectory</h1>
+            <p class="text-lg text-slate-600 leading-relaxed">
+                Adjust your projected monthly processing volume below to see exactly when your business will clear the <strong>$100,000 Year 1 Commitment</strong>. 
+            </p>
+        </section>
+
+        <!-- TWO COLUMN LAYOUT: CONTROLS & CHART -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LEFT PANEL: CONTROLS & KPIs -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- The Slider Control -->
+                <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-8 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-2 bg-indigo-500"></div>
+                    <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2">Projected Monthly Volume</h2>
+                    <div class="flex items-baseline gap-1 mb-6">
+                        <span id="volumeDisplay" class="text-5xl font-black text-indigo-600 tracking-tighter">$1.63M</span>
+                        <span class="text-slate-400 font-medium text-lg">/ mo</span>
+                    </div>
+
+                    <div class="mb-4">
+                        <input type="range" id="volumeSlider" min="500000" max="3500000" step="50000" value="1636295">
+                        <div class="flex justify-between text-xs font-bold text-slate-400 mt-3 px-1">
+                            <span>$500k</span>
+                            <span>$2M</span>
+                            <span>$3.5M</span>
+                        </div>
+                    </div>
+                    
+                    <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded mt-6 border border-slate-100">
+                        <strong>Fee Calculation:</strong> Assumes current average order value of $134. Eligible Stripe fees include the 0.30% variable markup, $0.25 fixed transaction fee, and $0.05 Radar fee. Network passthrough costs do not count toward the commit.
+                    </p>
+                </div>
+
+                <!-- Attainment KPI Box -->
+                <div id="attainmentCard" class="bg-emerald-50 rounded-2xl shadow-lg border border-emerald-200 p-8 transition-colors duration-300">
+                    <h3 class="text-sm font-bold text-emerald-800 uppercase tracking-wider mb-2" id="attainmentTitle">Commitment Cleared In</h3>
+                    <div class="flex items-baseline gap-2 mb-2">
+                        <span id="monthsToHitDisplay" class="text-6xl font-black text-emerald-600">11.6</span>
+                        <span class="text-emerald-700 font-bold text-xl">Months</span>
+                    </div>
+                    <p id="attainmentSubtitle" class="text-sm text-emerald-700 font-medium">
+                        You will hit your $100k target before the end of the year.
+                    </p>
+                </div>
+
+                <!-- Fee Breakdown Box -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Stripe Fees / Mo</div>
+                        <div id="monthlyFeesDisplay" class="text-2xl font-bold text-slate-800">$8,577</div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Annual Projected</div>
+                        <div id="annualFeesDisplay" class="text-2xl font-bold text-slate-800">$102,924</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT PANEL: VISUALIZATION -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-lg border border-slate-200 p-8">
+                <div class="flex justify-between items-end mb-6">
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-900">Cumulative Year 1 Fees</h3>
+                        <p class="text-sm text-slate-500">Tracking progress toward the $100,000 threshold.</p>
+                    </div>
+                    <div class="text-right hidden sm:block">
+                        <div class="inline-flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                            <span class="text-sm font-semibold text-slate-600">Commit Target</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative w-full h-[350px] lg:h-[450px] min-w-0">
+                    <canvas id="trajectoryChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- FOOTER -->
+        <footer class="text-center text-slate-400 py-8 text-sm border-t border-slate-100 mt-8">
+            <p>Generated for Truax Patient Services • Interactive Timeline • Confidential</p>
+        </footer>
+
+    </main>
+
+    <!-- INTERACTIVE LOGIC & CHART SCRIPT -->
+    <script>
+        // Constants & Assumptions
+        const TARGET_COMMIT = 100000;
+        const AOV = 133.81; // Using their historic average order value to estimate tx count
+        const VAR_FEE = 0.0030; // 0.30%
+        const FIXED_FEE = 0.30; // $0.25 standard + $0.05 Radar
+
+        // DOM Elements
+        const slider = document.getElementById('volumeSlider');
+        const volDisplay = document.getElementById('volumeDisplay');
+        const monthsDisplay = document.getElementById('monthsToHitDisplay');
+        const monthlyFeesDisplay = document.getElementById('monthlyFeesDisplay');
+        const annualFeesDisplay = document.getElementById('annualFeesDisplay');
+        
+        // Dynamic Card Elements
+        const attainmentCard = document.getElementById('attainmentCard');
+        const attainmentTitle = document.getElementById('attainmentTitle');
+        const attainmentSubtitle = document.getElementById('attainmentSubtitle');
+
+        // Chart Initialization
+        let trajectoryChart;
+
+        function formatCurrency(num) {
+            return '$' + Math.round(num).toLocaleString();
+        }
+
+        function formatShortCurrency(num) {
+            if (num >= 1000000) return '$' + (num / 1000000).toFixed(2) + 'M';
+            if (num >= 1000) return '$' + (num / 1000).toFixed(0) + 'k';
+            return '$' + num;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('trajectoryChart').getContext('2d');
+            
+            // X-Axis Labels (Month 1 to 12)
+            const labels = Array.from({length: 12}, (_, i) => `Month ${i + 1}`);
+            
+            trajectoryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Target Commitment',
+                            data: Array(12).fill(TARGET_COMMIT),
+                            borderColor: '#EF4444', // Red 500
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false,
+                            order: 1
+                        },
+                        {
+                            label: 'Cumulative Eligible Fees',
+                            data: [], // Will be populated dynamically
+                            borderColor: '#4F46E5', // Indigo 600
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)', // Indigo 600 w/ opacity
+                            borderWidth: 4,
+                            pointBackgroundColor: '#ffffff',
+                            pointBorderColor: '#4F46E5',
+                            pointBorderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            fill: true,
+                            tension: 0.1,
+                            order: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: { padding: { top: 20, right: 20 } },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleFont: { family: 'Inter', size: 13 },
+                            bodyFont: { family: 'Inter', size: 14, weight: 'bold' },
+                            padding: 12,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatCurrency(context.parsed.y);
+                                }
+                            }
+                        },
+                        datalabels: { display: false } // Turn off datalabels for the line chart to keep it clean
+                    },
+                    scales: {
+                        x: { 
+                            grid: { display: false, drawBorder: false },
+                            ticks: { font: { family: 'Inter', weight: '500' }, color: '#64748B' }
+                        },
+                        y: { 
+                            grid: { color: '#F1F5F9', drawBorder: false },
+                            min: 0,
+                            max: 150000,
+                            ticks: {
+                                font: { family: 'Inter', weight: '500' },
+                                color: '#64748B',
+                                callback: function(value) { return '$' + value / 1000 + 'k'; },
+                                stepSize: 25000
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCalculator() {
+            const monthlyVolume = parseFloat(slider.value);
+            
+            // 1. Math Operations
+            const txCount = monthlyVolume / AOV;
+            const varFeeTotal = monthlyVolume * VAR_FEE;
+            const fixedFeeTotal = txCount * FIXED_FEE;
+            
+            const monthlyEligibleFees = varFeeTotal + fixedFeeTotal;
+            const annualEligibleFees = monthlyEligibleFees * 12;
+            const monthsToTarget = TARGET_COMMIT / monthlyEligibleFees;
+
+            // 2. Update UI Texts
+            volDisplay.innerText = formatShortCurrency(monthlyVolume);
+            monthlyFeesDisplay.innerText = formatCurrency(monthlyEligibleFees);
+            annualFeesDisplay.innerText = formatCurrency(annualEligibleFees);
+
+            // 3. Update Chart Data
+            const cumulativeData = [];
+            let currentTotal = 0;
+            
+            for (let i = 1; i <= 12; i++) {
+                currentTotal += monthlyEligibleFees;
+                cumulativeData.push(currentTotal);
+            }
+
+            trajectoryChart.data.datasets[1].data = cumulativeData;
+            
+            // Dynamically scale Y-Axis if they blow past 150k
+            if (annualEligibleFees > 140000) {
+                trajectoryChart.options.scales.y.max = Math.ceil(annualEligibleFees / 25000) * 25000;
+            } else {
+                trajectoryChart.options.scales.y.max = 150000;
+            }
+
+            trajectoryChart.update();
+
+            // 4. Update Attainment Card State (Success vs Shortfall)
+            if (monthsToTarget <= 12) {
+                // SUCCESS STATE
+                monthsDisplay.innerText = monthsToTarget.toFixed(1);
+                
+                attainmentCard.className = "bg-emerald-50 rounded-2xl shadow-lg border border-emerald-200 p-8 transition-colors duration-300";
+                attainmentTitle.className = "text-sm font-bold text-emerald-800 uppercase tracking-wider mb-2";
+                attainmentTitle.innerText = "Commitment Cleared In";
+                monthsDisplay.className = "text-6xl font-black text-emerald-600";
+                monthsDisplay.nextElementSibling.innerText = "Months";
+                monthsDisplay.nextElementSibling.className = "text-emerald-700 font-bold text-xl";
+                
+                attainmentSubtitle.className = "text-sm text-emerald-700 font-medium";
+                attainmentSubtitle.innerText = "You will clear the target organically before year-end.";
+                
+                // Change line color to green
+                trajectoryChart.data.datasets[1].borderColor = '#10B981';
+                trajectoryChart.data.datasets[1].backgroundColor = 'rgba(16, 185, 129, 0.1)';
+                trajectoryChart.data.datasets[1].pointBorderColor = '#10B981';
+
+            } else {
+                // SHORTFALL STATE
+                const shortfall = TARGET_COMMIT - annualEligibleFees;
+                
+                attainmentCard.className = "bg-amber-50 rounded-2xl shadow-lg border border-amber-200 p-8 transition-colors duration-300";
+                attainmentTitle.className = "text-sm font-bold text-amber-800 uppercase tracking-wider mb-2";
+                attainmentTitle.innerText = "Projected Shortfall";
+                
+                monthsDisplay.innerText = formatCurrency(shortfall);
+                monthsDisplay.className = "text-5xl font-black text-amber-600";
+                monthsDisplay.nextElementSibling.innerText = "True-Up";
+                monthsDisplay.nextElementSibling.className = "text-amber-700 font-bold text-xl";
+                
+                attainmentSubtitle.className = "text-sm text-amber-700 font-medium";
+                attainmentSubtitle.innerHTML = `At this volume, it would take <strong>${monthsToTarget.toFixed(1)} months</strong> to hit the target.`;
+
+                // Change line color to amber
+                trajectoryChart.data.datasets[1].borderColor = '#F59E0B';
+                trajectoryChart.data.datasets[1].backgroundColor = 'rgba(245, 158, 11, 0.1)';
+                trajectoryChart.data.datasets[1].pointBorderColor = '#F59E0B';
+            }
+            
+            trajectoryChart.update();
+        }
+
+        // Initialize and bind events
+        window.onload = function() {
+            initChart();
+            updateCalculator();
+            slider.addEventListener('input', updateCalculator);
+        };
+
+    </script>
+</body>
+</html>
